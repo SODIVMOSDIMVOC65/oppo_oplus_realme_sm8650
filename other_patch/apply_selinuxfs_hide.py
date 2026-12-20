@@ -19,7 +19,7 @@ HELPER_CODE = r"""
 /* --- selinuxfs_oracle_hide: begin --- */
 static bool selinuxfs_is_unprivileged_app(void)
 {
-	return from_kuid(&init_user_ns, current_uid()) >= 10000;
+	return current_uid().val >= 10000;
 }
 
 static bool selinuxfs_is_suspicious_ctx(const char *buf)
