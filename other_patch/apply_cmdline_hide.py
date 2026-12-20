@@ -131,7 +131,7 @@ def patch_cmdline(path: pathlib.Path) -> None:
     if "proc_cmdline_hide" in orig:
         print(f"[cmdline_hide] {path} already patched, skipping.")
         return
-    text = ensure_headers(orig, ["<linux/cred.h>", "<linux/slab.h>", "<linux/string.h>"])
+    text = ensure_headers(orig, ["<linux/slab.h>", "<linux/string.h>"])
     pat = re.compile(
         r"static\s+int\s+cmdline_proc_show\s*\(\s*struct\s+seq_file\s*\*\s*(\w+)\s*,\s*void\s*\*\s*(\w+)\s*\)\s*\{"
     )
@@ -144,8 +144,9 @@ def patch_cmdline(path: pathlib.Path) -> None:
         + f"\nstatic int __orig_cmdline_proc_show(struct seq_file *{pm}, void *{pv});\n"
         + f"static int cmdline_proc_show(struct seq_file *{pm}, void *{pv})\n"
         + "{\n"
-        + "\tif (current_uid().val >= 10000) {\n"
-        + f"\t\tseq_puts({pm}, proc_cmdline_get_clean());\n"
+        + "\tconst char *clean = proc_cmdline_get_clean();\n"
+        + "\tif (clean) {\n"
+        + f"\t\tseq_puts({pm}, clean);\n"
         + f"\t\tseq_putc({pm}, '\\n');\n"
         + "\t\treturn 0;\n"
         + "\t}\n"
@@ -168,7 +169,7 @@ def patch_bootconfig(path: pathlib.Path) -> None:
     if "proc_bootconfig_hide" in orig:
         print(f"[cmdline_hide] {path} already patched, skipping.")
         return
-    text = ensure_headers(orig, ["<linux/cred.h>", "<linux/slab.h>", "<linux/string.h>"])
+    text = ensure_headers(orig, ["<linux/slab.h>", "<linux/string.h>"])
     pat = re.compile(
         r"static\s+int\s+boot_config_proc_show\s*\(\s*struct\s+seq_file\s*\*\s*(\w+)\s*,\s*void\s*\*\s*(\w+)\s*\)\s*\{"
     )
@@ -181,12 +182,10 @@ def patch_bootconfig(path: pathlib.Path) -> None:
         + f"\nstatic int __orig_boot_config_proc_show(struct seq_file *{pm}, void *{pv});\n"
         + f"static int boot_config_proc_show(struct seq_file *{pm}, void *{pv})\n"
         + "{\n"
-        + "\tif (current_uid().val >= 10000) {\n"
-        + "\t\tconst char *clean = proc_bootconfig_get_clean();\n"
-        + "\t\tif (clean) {\n"
-        + f"\t\t\tseq_puts({pm}, clean);\n"
-        + "\t\t\treturn 0;\n"
-        + "\t\t}\n"
+        + "\tconst char *clean = proc_bootconfig_get_clean();\n"
+        + "\tif (clean) {\n"
+        + f"\t\tseq_puts({pm}, clean);\n"
+        + "\t\treturn 0;\n"
         + "\t}\n"
         + f"\treturn __orig_boot_config_proc_show({pm}, {pv});\n"
         + "}\n\n"
