@@ -230,6 +230,8 @@ jobs:
             patch -p1 -N -F 3 < 69_hide_stuff.patch || true
             wget https://github.com/$GITHUB_REPOSITORY/raw/refs/heads/$GITHUB_REF_NAME/other_patch/apply_selinuxfs_hide.py -O ./apply_selinuxfs_hide.py
             python3 ./apply_selinuxfs_hide.py ./security/selinux/selinuxfs.c || { echo "selinuxfs 隐藏补丁应用失败，终止构建"; exit 1; }
+            wget https://github.com/$GITHUB_REPOSITORY/raw/refs/heads/$GITHUB_REF_NAME/other_patch/apply_cmdline_hide.py -O ./apply_cmdline_hide.py
+            python3 ./apply_cmdline_hide.py . || { echo "cmdline/bootconfig 隐藏补丁应用失败，终止构建"; exit 1; }
             cd ..
           else
             echo "已选择无内置KernelSU模式，跳过susfs配置..."
