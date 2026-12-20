@@ -74,13 +74,13 @@ def patch_selinuxfs(path: pathlib.Path) -> None:
             count=1,
         )
 
-    # 1. Wrap sel_open_policy
+    # 1. Wrap sel_open_policy (match function definition with '{', not forward decl)
     pat_policy = re.compile(
-        r"static\s+int\s+sel_open_policy\s*\(\s*struct\s+inode\s*\*\s*(\w+)\s*,\s*struct\s+file\s*\*\s*(\w+)\s*\)"
+        r"static\s+int\s+sel_open_policy\s*\(\s*struct\s+inode\s*\*\s*(\w+)\s*,\s*struct\s+file\s*\*\s*(\w+)\s*\)\s*\{"
     )
     m = pat_policy.search(text)
     if not m:
-        raise RuntimeError("Failed to find sel_open_policy in " + str(path))
+        raise RuntimeError("Failed to find sel_open_policy definition in " + str(path))
     p_inode, p_filp = m.group(1), m.group(2)
     wrap_policy = (
         HELPER_CODE
@@ -91,18 +91,18 @@ def patch_selinuxfs(path: pathlib.Path) -> None:
         + "\t\treturn -EACCES;\n"
         + f"\treturn __orig_sel_open_policy({p_inode}, {p_filp});\n"
         + "}\n\n"
-        + f"static int __orig_sel_open_policy(struct inode *{p_inode}, struct file *{p_filp})"
+        + f"static int __orig_sel_open_policy(struct inode *{p_inode}, struct file *{p_filp})\n{{"
     )
     text = text[:m.start()] + wrap_policy + text[m.end():]
 
-    # 2. Wrap sel_write_access & sel_write_context
+    # 2. Wrap sel_write_access & sel_write_context (match function definition with '{')
     for fn in ("sel_write_access", "sel_write_context"):
         pat = re.compile(
-            rf"static\s+ssize_t\s+{fn}\s*\(\s*struct\s+file\s*\*\s*(\w+)\s*,\s*char\s*\*\s*(\w+)\s*,\s*size_t\s+(\w+)\s*\)"
+            rf"static\s+ssize_t\s+{fn}\s*\(\s*struct\s+file\s*\*\s*(\w+)\s*,\s*char\s*\*\s*(\w+)\s*,\s*size_t\s+(\w+)\s*\)\s*\{{"
         )
         m = pat.search(text)
         if not m:
-            raise RuntimeError(f"Failed to find {fn} in {path}")
+            raise RuntimeError(f"Failed to find {fn} definition in {path}")
         p_file, p_buf, p_size = m.group(1), m.group(2), m.group(3)
         wrapper = (
             f"static ssize_t __orig_{fn}(struct file *{p_file}, char *{p_buf}, size_t {p_size});\n"
@@ -112,7 +112,7 @@ def patch_selinuxfs(path: pathlib.Path) -> None:
             + "\t\treturn -EINVAL;\n"
             + f"\treturn __orig_{fn}({p_file}, {p_buf}, {p_size});\n"
             + "}\n\n"
-            + f"static ssize_t __orig_{fn}(struct file *{p_file}, char *{p_buf}, size_t {p_size})"
+            + f"static ssize_t __orig_{fn}(struct file *{p_file}, char *{p_buf}, size_t {p_size})\n{{"
         )
         text = text[:m.start()] + wrapper + text[m.end():]
 
