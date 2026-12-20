@@ -49,9 +49,9 @@ static struct page *selinuxfs_get_clean_status_page(void)
 
 	hdr = (u32 *)page_address(new_page);
 	hdr[0] = 1; /* version */
-	hdr[1] = 2; /* sequence (stock single policy load) */
+	hdr[1] = 0; /* sequence (stock Android: 0, no runtime reload) */
 	hdr[2] = 1; /* enforcing */
-	hdr[3] = 1; /* policyload */
+	hdr[3] = 0; /* policyload (stock Android: 0, no runtime reload) */
 	hdr[4] = 1; /* deny_unknown */
 	smp_wmb();
 
@@ -224,16 +224,24 @@ def patch_selinuxfs(path: pathlib.Path) -> None:
     )
     text = text[:m.start()] + wrap_acc + text[m.end():]
 
-    # 5. Neutralize susfs4oki's handle_sel_write_access / handle_sel_write_context
-    #    legacy fake_state branch (keeps susfs_sel_write_* referenced to avoid
-    #    -Wunused-function while always routing to our wrapped sel_write_*).
-    for fn in ("handle_sel_write_access", "handle_sel_write_context"):
+    # 5. Neutralize susfs4oki's legacy fake_state / fake_status wrappers
+    #    (both 7aef0d40's my_* and newer handle_sel_* names) without triggering
+    #    -Wconstant-logical-operand or -Wunused-function.
+    for fn in ("handle_sel_write_access", "handle_sel_write_context", "my_sel_open_handle_status"):
         pat_h = re.compile(
-            rf"(static\s+ssize_t\s+{fn}\s*\([^)]*\)\s*\{{[^}}]*?if\s*\()"
+            rf"(static\s+(?:ssize_t|int)\s+{fn}\s*\([^)]*\)\s*\{{[^}}]*?if\s*\()"
         )
         text, n = pat_h.subn(r"\1(!selinuxfs_is_unprivileged_app()) && ", text, count=1)
         if n:
             print(f"[selinuxfs_hide] neutralized {fn} legacy branch.")
+
+    for fn in ("my_write_access", "my_write_context"):
+        pat_m = re.compile(
+            rf"(static\s+ssize_t\s+{fn}\s*\([^)]*\)\s*\{{[^}}]*?if\s*\()"
+        )
+        text, n = pat_m.subn(r"\1selinuxfs_is_unprivileged_app() || ", text, count=1)
+        if n:
+            print(f"[selinuxfs_hide] forced {fn} to delegate to wrapped sel_write_*.")
 
     path.write_text(text, encoding="utf-8")
     diff = list(
