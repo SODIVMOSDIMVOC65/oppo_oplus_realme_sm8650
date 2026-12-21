@@ -172,7 +172,7 @@ jobs:
             # 新版 BakaSU 已删除 kernel/feature/selinux_hide.c 里的 fake_state，
             # 而 susfs4oki(oki-android14-6.1) 的 50_add_susfs 补丁仍 extern 引用它，
             # 故在下方补一个全局空白定义（语义与旧版 __maybe_static struct selinux_state fake_state 一致）
-            curl -LSs "https://raw.githubusercontent.com/Baka-SU/BakaSU/refs/heads/main/kernel/setup.sh" | bash -s d5e9e025b8b49155f8014684d64c91742b465f65
+            curl -LSs "https://raw.githubusercontent.com/Baka-SU/BakaSU/refs/heads/main/kernel/setup.sh" | bash -s fa2d5e6d9b12ad1afea5e3c36463aca3ef6b42cd
             # 新版 BakaSU 兼容层：为 SUSFS 补丁补 fake_state 全局定义（旧版由 BakaSU 自己提供）
             printf '#include <security.h>\nstruct selinux_state fake_state;\n' > ./KernelSU/kernel/bakasu_fake_state.c
             grep -q 'bakasu_fake_state.o' ./KernelSU/kernel/Kbuild || printf '\nobj-y += bakasu_fake_state.o\n' >> ./KernelSU/kernel/Kbuild
