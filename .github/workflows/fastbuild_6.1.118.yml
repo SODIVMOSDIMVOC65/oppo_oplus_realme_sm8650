@@ -217,9 +217,8 @@ jobs:
           if [[ ${{ 'bakasu' }} != "none" ]]; then
             echo "正在添加susfs补丁..."
             git clone https://github.com/cctv18/susfs4oki.git susfs4ksu -b oki-${{ env.ANDROID_VERSION }}-${{ env.KERNEL_VERSION }}
-            # 钉到 2026-09-17 的已知可用提交：10-11/10-12 之后该分支同步了新版 KernelSU main，
-            # 与 BakaSU 新实现不兼容（fake_state 已从上游删除），会导致链接失败
-            git -C susfs4ksu checkout 7aef0d40
+            # 同步至最新可用提交 68630a81，匹配 BakaSU fa2d5e6d（含 susfs_parse_priority_app_strings 等新接口）
+            git -C susfs4ksu checkout 68630a81
             wget https://github.com/$GITHUB_REPOSITORY/raw/refs/heads/$GITHUB_REF_NAME/other_patch/69_hide_stuff.patch -O ./common/69_hide_stuff.patch
             cp ./susfs4ksu/kernel_patches/50_add_susfs_in_gki-${{ env.ANDROID_VERSION }}-${{ env.KERNEL_VERSION }}.patch ./common/
             cp ./susfs4ksu/kernel_patches/fs/* ./common/fs/
